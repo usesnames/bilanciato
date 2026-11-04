@@ -5,9 +5,10 @@
 #
 # Pinned exactly: Streamlit Cloud reinstalls these on every wake-up and reboot,
 # so a loose spec can silently pull in a new major (duckdb 2.0 landed in
-# October 2026). Bump deliberately, after running the app locally on the new set.
+# October 2026). Bump deliberately, after running the app locally on the new set,
+# and check the Cloud build log: the platform overrides some versions on its own.
 streamlit==1.66.1
 pandas==3.1.0
 plotly==7.1.0
 duckdb==2.0.0
-pyarrow==26.0.1
+pyarrow==24.0.0  # Streamlit Cloud swaps 26.0.1 out for <25 (apache/arrow#50471)
