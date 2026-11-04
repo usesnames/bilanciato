@@ -2,8 +2,12 @@
 # The dashboard is read-only over the committed DuckDB file, so the PDF-ingest
 # stack (pdfplumber & co., declared in pyproject.toml) is intentionally omitted
 # here to keep the cloud build lean. For local ingest use: pip install -e .
-streamlit
-pandas>=2
-plotly
-duckdb>=1
-pyarrow
+#
+# Pinned exactly: Streamlit Cloud reinstalls these on every wake-up and reboot,
+# so a loose spec can silently pull in a new major (duckdb 2.0 landed in
+# October 2026). Bump deliberately, after running the app locally on the new set.
+streamlit==1.66.1
+pandas==3.1.0
+plotly==7.1.0
+duckdb==2.0.0
+pyarrow==26.0.1
