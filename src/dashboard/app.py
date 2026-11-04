@@ -674,13 +674,13 @@ def page_overview():
         ))
         fig.update_layout(title=label, height=320, margin=dict(t=40, b=10),
                           yaxis_title=ytitle, xaxis=dict(dtick=1))
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
         with st.expander(f"Fonti - {label}"):
             st.dataframe(df[["year", "value", "source_document", "source_page"]],
-                         use_container_width=True, hide_index=True)
+                         width="stretch", hide_index=True)
 
     st.subheader("Documenti registrati")
-    st.dataframe(pd.DataFrame(documents()), use_container_width=True, hide_index=True)
+    st.dataframe(pd.DataFrame(documents()), width="stretch", hide_index=True)
 
 
 def page_statements():
@@ -726,7 +726,7 @@ def page_statements():
     else:
         st.dataframe(
             df[cols].rename(columns={"code": "codice", "source_page": "pag."}),
-            use_container_width=True, hide_index=True, height=560,
+            width="stretch", hide_index=True, height=560,
         )
     st.download_button("Scarica CSV", df.to_csv(index=False).encode("utf-8"),
                        file_name=f"{category}_{year}.csv", mime="text/csv")
@@ -751,7 +751,7 @@ def page_entities():
             df[["year", "name", "entity_type", "ownership_percentage", "source_page"]].rename(
                 columns={"year": "anno", "name": "denominazione", "entity_type": "tipo",
                          "ownership_percentage": "quota %", "source_page": "pag."}),
-            use_container_width=True, hide_index=True)
+            width="stretch", hide_index=True)
 
     # -- civil-code statements (SP + CE) from the deposited fascicolo ---------
     page_entity_statements(slug, choice)
@@ -771,7 +771,7 @@ def page_entities():
             dfm[["year", "source", "indicatore", "valore", "note", "source_page"]].rename(
                 columns={"year": "anno", "source": "fonte", "note": "nota",
                          "source_page": "pag."}),
-            use_container_width=True, hide_index=True, height=420)
+            width="stretch", hide_index=True, height=420)
     elif not ent_rows:
         st.info("Nessun dato per questa entità.")
 
@@ -860,7 +860,7 @@ def _rendiconto_stacked(rows, measure_label: str, percent: bool, kind: str,
         margin=dict(t=30, b=10), title=measure_label)
     if percent:
         fig.update_layout(barnorm="percent")
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
 
 
 def _render_capitoli_detail(kind: str, measure: str, measure_label: str):
@@ -1010,7 +1010,7 @@ def _render_capitoli_detail(kind: str, measure: str, measure_label: str):
         # full name is always available on hover). Nothing is hidden.
         fig.update_layout(height=560, margin=dict(t=36, b=10),
                           title=f"{root} {year} · {measure_label} — clic per esplodere fino al capitolo")
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
         st.caption(
             "Sono mostrati i primi livelli della gerarchia; **clicca un riquadro per "
             "zoomare** e scendere fino ai singoli capitoli di bilancio.")
@@ -1047,7 +1047,7 @@ def _render_capitoli_detail(kind: str, measure: str, measure_label: str):
             "liv2_name": lab2.lower(), "liv3_name": lab3.lower(),
             "source_page": "pag."})
         st.caption(f"{len(d)} capitoli · {measure_label.lower()} {year}")
-        st.dataframe(view, use_container_width=True, hide_index=True, height=420)
+        st.dataframe(view, width="stretch", hide_index=True, height=420)
         for note in dict.fromkeys(n for n in d["_note"] if isinstance(n, str)):
             st.info(note)
         st.download_button(
@@ -1099,7 +1099,7 @@ def _render_capitoli_detail(kind: str, measure: str, measure_label: str):
             fig2.update_layout(height=340, yaxis_title=eur_unit(), xaxis=dict(dtick=1),
                                margin=dict(t=34, b=10), hoverlabel=dict(align="left"),
                                title=f"{choice['name'][:70]} — {measure_label}")
-            st.plotly_chart(fig2, use_container_width=True)
+            st.plotly_chart(fig2, width="stretch")
             if note_entry:
                 st.info(note_entry[0])
             if len(tdf) > 1:
@@ -1303,11 +1303,11 @@ def page_rendiconto():
                               yaxis=dict(autorange="reversed"), margin=dict(t=10, b=10),
                               hoverlabel=dict(align="left"),
                               title=f"{measures[measure]} — {year}")
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
         st.dataframe(
             df[["code", "name", "importo", "quota", "source_page"]].rename(
                 columns={"code": "cod.", "name": "denominazione", "source_page": "pag."}),
-            use_container_width=True, hide_index=True)
+            width="stretch", hide_index=True)
         st.download_button(
             "Scarica CSV", pd.DataFrame(rows).to_csv(index=False).encode("utf-8"),
             file_name=f"rendiconto_{kind}_{measure}.csv", mime="text/csv")
@@ -1385,7 +1385,7 @@ def page_debito():
             hovertemplate="<b>%{x}</b><br>%{y:,.0f} " + eur_unit() + "<extra></extra>"))
         fig.update_layout(height=380, yaxis_title=eur_unit(), xaxis=dict(dtick=1),
                           margin=dict(t=20, b=10))
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
         st.caption(
             f"Il debito è passato da {fmt_eur(stock[0][1])} ({stock[0][0]}) a "
             f"{fmt_eur(stock[-1][1])} ({stock[-1][0]}).")
@@ -1407,7 +1407,7 @@ def page_debito():
         fig.update_layout(barmode="group", height=380, yaxis_title=eur_unit(),
                           xaxis=dict(dtick=1), margin=dict(t=20, b=10),
                           legend=dict(orientation="h", y=-0.18))
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
         st.caption(
             "Quando i rimborsi superano i nuovi prestiti, il debito complessivo "
             "diminuisce. La quota capitale rimborsata coincide con i rimborsi qui sopra.")
@@ -1442,7 +1442,7 @@ def page_debito():
             hovertemplate="<b>%{x}</b><br>Servizio totale: %{y:,.0f} " + eur_unit() + "<extra></extra>"))
         fig.update_layout(height=380, yaxis_title=eur_unit(), xaxis=dict(dtick=1),
                           margin=dict(t=20, b=10), legend=dict(orientation="h", y=-0.18))
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
         st.caption(
             "**Oneri finanziari** = interessi passivi pagati nell'anno. **Servizio del "
             "debito** = interessi + quota capitale rimborsata, cioè l'esborso annuo "
@@ -1461,7 +1461,7 @@ def page_debito():
             hovertemplate="<b>%{x}</b><br>%{y:,.0f} € per abitante<extra></extra>"))
         fig.update_layout(height=340, yaxis_title="€ per abitante", xaxis=dict(dtick=1),
                           margin=dict(t=20, b=10))
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
         missing = [y for y in years if by[y].get("debito_pro_capite") is None]
         if missing:
             st.caption(
@@ -1479,7 +1479,7 @@ def page_debito():
             if by[y].get(m) is not None else "-"
             for m in DEBITO_MEASURES
         ]
-    st.dataframe(pd.DataFrame(table), use_container_width=True, hide_index=True)
+    st.dataframe(pd.DataFrame(table), width="stretch", hide_index=True)
     st.download_button(
         "Scarica CSV", pd.DataFrame(rows).to_csv(index=False).encode("utf-8"),
         file_name="debito_comune_torino.csv", mime="text/csv")
@@ -1549,7 +1549,7 @@ def page_contratti():
         df["importo"] = [fmt_eur(v) for v in df["importo"]]
         view = df[["anno", "dd_numero", "oggetto", "cig", "importo",
                    "capitoli", "missioni"]].rename(columns={"dd_numero": "atto"})
-        st.dataframe(view, use_container_width=True, hide_index=True, height=460)
+        st.dataframe(view, width="stretch", hide_index=True, height=460)
         st.download_button(
             "Scarica CSV", pd.DataFrame(rows).to_csv(index=False).encode("utf-8"),
             file_name=f"contratti_torino_{anno}.csv", mime="text/csv")
@@ -1567,7 +1567,7 @@ def page_contratti():
             orientation="h"))
         fig.update_layout(height=520, xaxis_title=eur_unit(),
                           margin=dict(l=10, r=10, t=10, b=10))
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
 
 PAGES = {
