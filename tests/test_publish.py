@@ -57,3 +57,14 @@ def test_timeseries_json_shape(site):
     series = {p["year"]: p["value"] for p in ts["TOTALE DELL'ATTIVO"]}
     assert series[2024] == pytest.approx(15250041769.33, abs=0.01)
     assert min(series) <= 2022
+
+
+def test_comparison_datasets_published_with_provenance(site):
+    for name in ("siope_indicatori", "opencivitas", "irpef"):
+        path = site / "data" / f"{name}.json"
+        if not path.exists():
+            pytest.skip(f"{name} not loaded")
+        rows = json.loads(path.read_text())
+        assert rows and "source" in rows[0], name
+    llms = (site / "llms.txt").read_text()
+    assert "siope_indicatori.json" in llms and "opencivitas.json" in llms

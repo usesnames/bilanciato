@@ -31,3 +31,8 @@ uploads/contratti_dd/
 uploads/determinazioni_pubatti/_reextract_done.txt
 docs/tesi_bilancio_ORA_2027*
 .gitignore
+# Bulk open-data downloads (re-downloadable; see the docstrings of
+# src/etl/load_siope.py, load_opencivitas.py, load_irpef.py)
+uploads/siope/
+uploads/opencivitas/
+uploads/irpef/

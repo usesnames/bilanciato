@@ -786,3 +786,201 @@ class Repository:
                 GROUP BY ALL
                 ORDER BY c.anno, c.importo DESC NULLS LAST"""
         )
+
+    # -- SIOPE: cash flows of the large comuni (cross-city comparison) ------
+    def siope_years(self) -> list[int]:
+        """Years with a full SIOPE year (12 months) for Torino."""
+        if not self._has_table("siope_comuni"):
+            return []
+        rows = self._rows(
+            """SELECT year FROM siope_comuni WHERE comune = 'TORINO'
+               GROUP BY year HAVING max(mesi) = 12 ORDER BY year""")
+        return [int(r["year"]) for r in rows]
+
+    def siope_enti(self) -> list[dict[str, Any]]:
+        if not self._has_table("siope_enti"):
+            return []
+        return self._rows(
+            """SELECT ente_code, comune, denominazione, istat, popolazione, source
+               FROM siope_enti ORDER BY popolazione DESC""")
+
+    def _siope_sums(self, year: int) -> dict[str, dict[str, float]]:
+        """{comune: {"<kind>:<prefix>": euro}} for titoli and macroaggregati."""
+        rows = self._rows(
+            """SELECT comune, kind, titolo, macro, sum(value) AS v
+               FROM siope_comuni WHERE year = ? GROUP BY ALL""", [year])
+        out: dict[str, dict[str, float]] = {}
+        for r in rows:
+            d = out.setdefault(r["comune"], {})
+            for key in (f"{r['kind']}:{r['titolo']}", f"{r['kind']}:{r['macro']}"):
+                d[key] = d.get(key, 0.0) + float(r["v"])
+        return out
+
+    def siope_indicators(self, year: int) -> list[dict[str, Any]]:
+        """Every SIOPE_INDICATORS indicator for every large comune in ``year``.
+
+        One row per (comune, indicator) with the numerator, the denominator
+        (euro or residents) and the source files, so each figure is re-derivable.
+        """
+        if not self._has_table("siope_comuni"):
+            return []
+        sums = self._siope_sums(year)
+        pop = {e["comune"]: int(e["popolazione"]) for e in self.siope_enti()}
+        files = self._rows(
+            "SELECT DISTINCT source FROM siope_comuni WHERE year = ? ORDER BY source",
+            [year])
+        source = "SIOPE (siope.it), " + ", ".join(f["source"] for f in files)
+
+        def total(d: dict[str, float], spec: tuple[str, tuple[str, ...]]) -> float:
+            kind, prefixes = spec
+            return sum(d.get(f"{kind}:{p}", 0.0) for p in prefixes)
+
+        out: list[dict[str, Any]] = []
+        for comune, d in sums.items():
+            for ind in SIOPE_INDICATORS:
+                num = total(d, ind["num"])
+                if ind["den"] == "pop":
+                    den = float(pop.get(comune) or 0)
+                    value = num / den if den else None
+                else:
+                    den = total(d, ind["den"])
+                    value = num / den * 100 if den else None
+                out.append({
+                    "comune": comune, "year": year, "indicator": ind["key"],
+                    "label": ind["label"], "unit": ind["unit"], "value": value,
+                    "numerator": num, "denominator": den,
+                    "popolazione": pop.get(comune), "source": source,
+                })
+        return out
+
+    def siope_macro(self, year: int, kind: str) -> list[dict[str, Any]]:
+        """Cash flows per (comune, II livello) in ``year``, with residents."""
+        if not self._has_table("siope_comuni"):
+            return []
+        return self._rows(
+            """SELECT s.comune, s.titolo, s.macro, sum(s.value) AS value,
+                      e.popolazione
+               FROM siope_comuni s JOIN siope_enti e USING (ente_code)
+               WHERE s.year = ? AND s.kind = ? AND s.titolo <> '0'
+               GROUP BY ALL ORDER BY s.comune, s.macro""", [year, kind])
+
+    def all_siope(self) -> list[dict[str, Any]]:
+        if not self._has_table("siope_comuni"):
+            return []
+        return self._rows(
+            """SELECT s.comune, s.ente_code, s.year, s.kind, s.code, s.titolo,
+                      s.macro, c.descrizione, s.value, 'EUR' AS unit, s.mesi,
+                      s.source
+               FROM siope_comuni s
+               LEFT JOIN siope_codici c ON c.kind = s.kind AND c.code = s.code
+               ORDER BY s.comune, s.year, s.kind, s.code""")
+
+
+    # -- OpenCivitas: spesa storica vs spesa standard ------------------------
+    def opencivitas_years(self) -> list[int]:
+        if not self._has_table("opencivitas_comuni"):
+            return []
+        rows = self._rows("SELECT DISTINCT year FROM opencivitas_comuni ORDER BY year")
+        return [int(r["year"]) for r in rows]
+
+    def opencivitas(self, *, year: int | None = None, funzione: str | None = None,
+                    comune: str | None = None) -> list[dict[str, Any]]:
+        """Long-format OpenCivitas rows (comune, year, funzione, indicatore, value)."""
+        if not self._has_table("opencivitas_comuni"):
+            return []
+        where, params = ["1=1"], []
+        for col, val in (("year", year), ("funzione", funzione), ("comune", comune)):
+            if val is not None:
+                where.append(f"{col} = ?")
+                params.append(val)
+        return self._rows(
+            f"""SELECT comune, istat, year, funzione, indicatore, value, source
+                FROM opencivitas_comuni WHERE {' AND '.join(where)}
+                ORDER BY comune, year, funzione, indicatore""", params)
+
+    def all_opencivitas(self) -> list[dict[str, Any]]:
+        return self.opencivitas()
+
+    # -- IRPEF per comune (MEF) ----------------------------------------------
+    def irpef_years(self) -> list[int]:
+        if not self._has_table("irpef_comuni"):
+            return []
+        rows = self._rows("SELECT DISTINCT year FROM irpef_comuni ORDER BY year")
+        return [int(r["year"]) for r in rows]
+
+    def irpef(self, *, year: int | None = None, comune: str | None = None,
+              variabile: str | None = None) -> list[dict[str, Any]]:
+        """Long-format IRPEF rows: frequenza (taxpayers) and ammontare (euro)."""
+        if not self._has_table("irpef_comuni"):
+            return []
+        where, params = ["1=1"], []
+        for col, val in (("year", year), ("comune", comune), ("variabile", variabile)):
+            if val is not None:
+                where.append(f"{col} = ?")
+                params.append(val)
+        return self._rows(
+            f"""SELECT comune, istat, year, variabile, frequenza, ammontare, source
+                FROM irpef_comuni WHERE {' AND '.join(where)}
+                ORDER BY comune, year, variabile""", params)
+
+    def all_irpef(self) -> list[dict[str, Any]]:
+        return self.irpef()
+
+# Cross-city indicators on SIOPE cash flows. ``num``/``den`` are
+# (kind, prefixes of the piano dei conti); "pop" divides by residents.
+_SPESA = ("uscita", ("1", "2", "3", "4"))
+_ENTRATE_CORRENTI = ("entrata", ("1", "2", "3"))
+SIOPE_INDICATORS: list[dict[str, Any]] = [
+    {"key": "spesa_ab", "label": "Spesa per abitante", "unit": "EUR_AB",
+     "num": _SPESA, "den": "pop",
+     "help": "Pagamenti dei titoli 1-4 (corrente, capitale, attività finanziarie, "
+             "rimborso prestiti) divisi per i residenti. Escluse partite di giro e "
+             "chiusura delle anticipazioni di tesoreria, che non sono vera spesa."},
+    {"key": "entrate_ab", "label": "Incassi per abitante", "unit": "EUR_AB",
+     "num": ("entrata", ("1", "2", "3", "4", "5", "6")), "den": "pop",
+     "help": "Incassi dei titoli 1-6 divisi per i residenti. Escluse partite di "
+             "giro e anticipazioni di tesoreria."},
+    {"key": "corrente_ab", "label": "Spesa corrente per abitante", "unit": "EUR_AB",
+     "num": ("uscita", ("1",)), "den": "pop",
+     "help": "Pagamenti per il funzionamento ordinario: personale, beni e servizi, "
+             "trasferimenti, interessi."},
+    {"key": "personale_ab", "label": "Personale per abitante", "unit": "EUR_AB",
+     "num": ("uscita", ("1.01",)), "den": "pop",
+     "help": "Redditi da lavoro dipendente (macroaggregato 1.01) pagati nell'anno."},
+    {"key": "beni_servizi_ab", "label": "Beni e servizi per abitante",
+     "unit": "EUR_AB", "num": ("uscita", ("1.03",)), "den": "pop",
+     "help": "Acquisto di beni e servizi (macroaggregato 1.03): contratti di "
+             "servizio, utenze, manutenzioni, appalti."},
+    {"key": "investimenti_ab", "label": "Investimenti per abitante",
+     "unit": "EUR_AB", "num": ("uscita", ("2.02",)), "den": "pop",
+     "help": "Investimenti fissi lordi e acquisto di terreni (macroaggregato "
+             "2.02): opere pubbliche, manutenzione straordinaria, mezzi."},
+    {"key": "quota_investimenti", "label": "Quota della spesa in conto capitale",
+     "unit": "PCT", "num": ("uscita", ("2",)), "den": _SPESA,
+     "help": "Spese in conto capitale (titolo 2) sul totale della spesa dei "
+             "titoli 1-4."},
+    {"key": "interessi_ab", "label": "Interessi sul debito per abitante",
+     "unit": "EUR_AB", "num": ("uscita", ("1.07",)), "den": "pop",
+     "help": "Interessi passivi pagati (macroaggregato 1.07)."},
+    {"key": "rimborso_su_correnti", "label": "Rimborso prestiti su entrate correnti",
+     "unit": "PCT", "num": ("uscita", ("4",)), "den": _ENTRATE_CORRENTI,
+     "help": "Quota capitale dei prestiti rimborsata (titolo 4) in rapporto alle "
+             "entrate correnti incassate (titoli 1-3). Include i rimborsi delle "
+             "anticipazioni di liquidità."},
+    {"key": "tributi_ab", "label": "Entrate tributarie per abitante",
+     "unit": "EUR_AB", "num": ("entrata", ("1",)), "den": "pop",
+     "help": "Imposte e tasse incassate (IMU, TARI, addizionale IRPEF, ...) e "
+             "fondi perequativi (titolo 1)."},
+    {"key": "trasferimenti_ab", "label": "Trasferimenti correnti per abitante",
+     "unit": "EUR_AB", "num": ("entrata", ("2",)), "den": "pop",
+     "help": "Trasferimenti correnti da Stato, Regione e altri enti (titolo 2)."},
+    {"key": "extratributarie_ab", "label": "Entrate extratributarie per abitante",
+     "unit": "EUR_AB", "num": ("entrata", ("3",)), "den": "pop",
+     "help": "Proventi di servizi e beni, multe, dividendi, interessi attivi "
+             "(titolo 3)."},
+    {"key": "autonomia", "label": "Autonomia finanziaria", "unit": "PCT",
+     "num": ("entrata", ("1", "3")), "den": _ENTRATE_CORRENTI,
+     "help": "Entrate proprie (tributarie + extratributarie) sul totale delle "
+             "entrate correnti: quanto il Comune si finanzia da sé invece che con "
+             "trasferimenti."},
+]

@@ -1,0 +1,18 @@
+# Visual theme of the dashboard (light by default; users can switch to dark
+# from the app menu). Colours follow the validated chart palette in
+# src/dashboard/common.py: slot 1 blue is the accent and Torino's colour.
+[theme]
+base = "light"
+primaryColor = "#1b64be"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f6f9"
+textColor = "#191c22"
+linkColor = "#1b64be"
+borderColor = "#e3e7ee"
+baseRadius = "0.6rem"
+font = "sans-serif"
+headingFontWeights = [650, 600, 600, 600, 600, 600]
+chartCategoricalColors = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
+
+[client]
+toolbarMode = "minimal"
