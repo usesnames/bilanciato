@@ -13,8 +13,10 @@ name: keepalive
 
 on:
   schedule:
-    # Every six hours, offset off the hour to dodge the peak of cron traffic.
-    - cron: "17 */6 * * *"
+    # Every two hours, offset off the hour to dodge the peak of cron traffic.
+    # GitHub delays or skips many scheduled runs: on a six-hour schedule only
+    # about two runs a day happened, and every one found the app already asleep.
+    - cron: "17 */2 * * *"
   workflow_dispatch:
 
 concurrency:

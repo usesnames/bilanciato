@@ -87,7 +87,7 @@ consolidated Gruppo's *debiti da finanziamento*. Each one contains the previous.
 The deployed copy runs on Streamlit Community Cloud, whose free tier hibernates an
 app after a stretch without traffic ("This app has gone to sleep due to
 inactivity"). `.github/workflows/keepalive.yml` visits it with headless Chromium
-every six hours, and wakes it if it already dozed off. It needs the app URL once:
+every two hours, and wakes it if it already dozed off. It needs the app URL once:
 
 ```bash
 gh variable set APP_URL --body https://<app>.streamlit.app
