@@ -148,6 +148,17 @@ def build_data_files(repo: Repository, data_dir: Path) -> dict[str, int]:
     confronto = repo.all_rendiconto_comuni()  # città metropolitane comparison (BDAP)
     popolazione = repo.popolazione_all()  # resident series per comune (euro per-capita)
     entity_statements = repo.all_entity_statements()  # partecipate SP+CE (civil-code)
+    # Cross-city comparison datasets (large comuni): SIOPE cash flows + the derived
+    # indicators, OpenCivitas fabbisogni standard, MEF IRPEF statistics.
+    siope = repo.all_siope()
+    siope_indicatori = [r for y in repo.siope_years() for r in repo.siope_indicators(y)]
+    opencivitas = repo.all_opencivitas()
+    irpef = repo.all_irpef()
+    extra = {"siope": siope, "siope_indicatori": siope_indicatori,
+             "opencivitas": opencivitas, "irpef": irpef,
+             # The Comune's stato patrimoniale passivo and the different "debt"
+             # perimeters (art. 204 TUEL vs debiti da finanziamento vs Gruppo).
+             "sp_comune": repo.sp_comune(), "debito_perimetri": repo.debito_perimetri()}
 
     # Multi-year series for the headline totals (one authoritative value per year).
     timeseries = {}
@@ -172,6 +183,10 @@ def build_data_files(repo: Repository, data_dir: Path) -> dict[str, int]:
     if entity_statements:
         _write_json(data_dir / "entity_statements.json", entity_statements)
         _write_csv(data_dir / "entity_statements.csv", entity_statements)
+    for name, rows in extra.items():
+        if rows:
+            _write_json(data_dir / f"{name}.json", rows)
+            _write_csv(data_dir / f"{name}.csv", rows)
     _write_json(data_dir / "timeseries.json", timeseries)
     _write_csv(data_dir / "metrics.csv", metrics)
     _write_csv(data_dir / "entities.csv", entities)
@@ -189,6 +204,7 @@ def build_data_files(repo: Repository, data_dir: Path) -> dict[str, int]:
         "rendiconto": len(rendiconto), "debito": len(debito), "capitoli": len(capitoli),
         "confronto_comuni": len(confronto), "popolazione": len(popolazione),
         "entity_statements": len(entity_statements),
+        **{name: len(rows) for name, rows in extra.items()},
         "files": ["documents.json", "metrics.json", "entities.json",
                   "entity_metrics.json", "note_items.json", "rendiconto.json",
                   "debito.json", "timeseries.json", "metrics.csv", "entities.csv",
@@ -196,13 +212,15 @@ def build_data_files(repo: Repository, data_dir: Path) -> dict[str, int]:
                   "debito.csv", "capitoli.csv"]
                  + (["confronto_comuni.json", "confronto_comuni.csv"] if confronto else [])
                  + (["popolazione.json", "popolazione.csv"] if popolazione else [])
-                 + (["entity_statements.json", "entity_statements.csv"] if entity_statements else []),
+                 + (["entity_statements.json", "entity_statements.csv"] if entity_statements else [])
+                 + [f"{n}.{ext}" for n, rows in extra.items() if rows for ext in ("json", "csv")],
     })
     return {"documents": len(docs), "metrics": len(metrics), "entities": len(entities),
             "entity_metrics": len(entity_metrics), "note_items": len(notes),
             "rendiconto": len(rendiconto), "debito": len(debito),
             "capitoli": len(capitoli), "confronto_comuni": len(confronto),
-            "popolazione": len(popolazione), "entity_statements": len(entity_statements)}
+            "popolazione": len(popolazione), "entity_statements": len(entity_statements),
+            **{name: len(rows) for name, rows in extra.items()}}
 
 
 def build_year_page(repo: Repository, out: Path, year: int, filename: str) -> None:
@@ -329,6 +347,35 @@ def build_llms_txt(repo: Repository, out: Path, doc_years: list[tuple[int, str]]
               "partecipate più importanti, dal fascicolo di bilancio depositato di ciascuna "
               "società (esercizio corrente e precedente). Campo `related_party` marca i "
               "rapporti col socio Città di Torino (verso/da controllanti).",
+              "- [siope_indicatori.json](data/siope_indicatori.json): indicatori di "
+              "confronto fra Torino e i comuni con più di 250 mila abitanti, calcolati sui "
+              "dati di cassa SIOPE (spesa, investimenti, personale, tributi, interessi, "
+              "rimborso prestiti su entrate correnti, autonomia finanziaria...). Ogni riga "
+              "ha numeratore, denominatore (euro o residenti) e file di origine.",
+              "- [siope.json](data/siope.json): incassi e pagamenti di cassa SIOPE delle "
+              "stesse città per codice del piano dei conti (anno, città, codice, importo). "
+              "Per Torino i totali coincidono al centesimo con il rendiconto 2024 e 2025.",
+              "- [opencivitas.json](data/opencivitas.json): OpenCivitas (SOSE/MEF), spesa "
+              "storica vs spesa standard (FST_RIPROPORZIONATO_BI) e livello dei servizi "
+              "(DIFF_OUT_PERC, % rispetto alla media della fascia) per funzione "
+              "fondamentale; non copre i comuni di Sicilia, Sardegna, FVG, VdA, Trentino-AA.",
+              "- [irpef.json](data/irpef.json): MEF – Dipartimento delle Finanze, redditi "
+              "e principali variabili IRPEF per comune e anno d'imposta (frequenza = "
+              "contribuenti, ammontare = euro), comprese le classi di reddito e "
+              "l'addizionale comunale dovuta.",
+              "- [debito_perimetri.json](data/debito_perimetri.json): le diverse cifre "
+              "che si possono chiamare «debito», per anno e con fonte. "
+              "`indebitamento_comune` = mutui e prestiti obbligazionari del Comune "
+              "(debito ai sensi dell'art. 204 TUEL, relazione dei revisori); "
+              "`debiti_finanziamento_comune` = la stessa cifra più le anticipazioni di "
+              "liquidità (`anticipazioni_liquidita`, che per legge non sono "
+              "indebitamento ma vanno restituite), dallo stato patrimoniale del Comune; "
+              "`debiti_finanziamento_gruppo` = debiti da finanziamento del Gruppo "
+              "consolidato (Comune + partecipate, al netto dei rapporti interni). Le "
+              "misure `debiti_totali_*` aggiungono fornitori, trasferimenti e altri "
+              "debiti. Quando si cita «il debito di Torino» indicare quale perimetro.",
+              "- [sp_comune.json](data/sp_comune.json): stato patrimoniale passivo del "
+              "Comune (solo ente, non Gruppo) per voce, dai dati BDAP/RGS del rendiconto.",
               "- versioni CSV degli stessi file in [data/](data/)",
               "",
               "## Note",

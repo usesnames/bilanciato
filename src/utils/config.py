@@ -59,6 +59,27 @@ class DocumentProfile:
     valuation_indirect_pages: tuple[int, ...] = ()
 
 
+# Layout of: DEL-552-2026-All_1-Allegato_1_Bilancio_Consolidato_Comune_Torino_2025.pdf
+# Same layout as 2024, except the passivo spills onto p.20 (garanzie / conti
+# d'ordine), the nota integrativa starts one page earlier (5.1 on p.36) and the
+# aggregate passivo ends on p.65 (eliminations start on p.66).
+BILANCIO_CONSOLIDATO_2025 = DocumentProfile(
+    document_type="bilancio_consolidato",
+    year=2025,
+    sections=[
+        StatementSection("income_statement", 4, 8),
+        StatementSection("balance_sheet_assets", 10, 15),
+        StatementSection("balance_sheet_liabilities", 16, 20),
+        StatementSection("aggregate_income_statement", 56, 59),
+        StatementSection("aggregate_balance_sheet_assets", 60, 63),
+        StatementSection("aggregate_balance_sheet_liabilities", 64, 65),
+    ],
+    entity_pages=(24, 25),
+    personnel_pages=(54,),
+    valuation_pages=(132, 133, 134),
+    note_pages=tuple(range(36, 52)),
+)
+
 # Layout of: DEL-550-2025_Allegato_1_Bilancio_Consolidato_2024.pdf
 # Verified by scanning the per-page headers (see notebooks / extraction logs).
 BILANCIO_CONSOLIDATO_2024 = DocumentProfile(
@@ -144,6 +165,9 @@ BILANCIO_CONSOLIDATO_2021 = DocumentProfile(
 
 # Registry of known documents, keyed by filename.
 PROFILES: dict[str, DocumentProfile] = {
+    "DEL-552-2026-All_1-Allegato_1_Bilancio_Consolidato_Comune_Torino_2025.pdf": (
+        BILANCIO_CONSOLIDATO_2025
+    ),
     "DEL-550-2025_Allegato_1_Bilancio_Consolidato_2024.pdf": BILANCIO_CONSOLIDATO_2024,
     "DEL-563-2024 Allegato 1_Bilancio Consolidato 2023.pdf": BILANCIO_CONSOLIDATO_2023,
     "DEL-599-2023-All.to_n._2_Bilancio_Consolidato_2022.pdf": BILANCIO_CONSOLIDATO_2022,

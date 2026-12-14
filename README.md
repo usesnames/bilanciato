@@ -48,9 +48,41 @@ since each report also carries the prior year).
 make dashboard        # streamlit run src/dashboard/app.py  → http://localhost:8501
 ```
 
-Reads DuckDB directly (no API). Sections: Panoramica, Prospetti di bilancio,
-Confronto tra anni, Esplora le partecipate, Ricerca, Dati aperti / per LLM. Every
-table shows the source PDF page.
+Reads DuckDB directly (no API). Navigation (top bar, grouped):
+
+- **Panoramica** — the year in four numbers, where the money goes and comes from,
+  Torino vs the other large cities, entry points to every section;
+- **Il Comune** — Spese, Entrate (rendiconto: per missione/titolo, trend,
+  comparison, drill-down to single capitoli), Debito, Appalti e contratti;
+- **Confronti** — Torino e le grandi città (SIOPE), Spesa standard (OpenCivitas),
+  Redditi e IRPEF (MEF);
+- **Il Gruppo** — Partecipate, Bilancio consolidato;
+- **Dati** — sources, method, LLM access, loaded documents.
+
+Every figure carries its source (document + PDF page, or the public dataset
+file). Pages live in `src/dashboard/views/`; formatting, colours and shared
+charts in `src/dashboard/common.py`; the theme in `.streamlit/config.toml`.
+
+### Comparison datasets (large comuni)
+
+Torino is compared with every comune above 250,000 residents. Download the bulk
+files (URLs in each loader's docstring) into `uploads/siope/`,
+`uploads/opencivitas/`, `uploads/irpef/` (git-ignored), then:
+
+```bash
+make load-siope          # SIOPE cash flows (siope.it); Torino reconciles to the cent
+make load-opencivitas    # spesa storica vs standard, livello dei servizi
+make load-irpef          # MEF IRPEF statistics per comune
+```
+
+### Three ways of counting the debt
+
+The Debito page puts side by side the figures that can all be called "the debt"
+(`Repository.debito_perimetri`, published as `site/data/debito_perimetri.json`):
+mutui + prestiti obbligazionari (art. 204 TUEL, Collegio dei revisori), the
+Comune's *debiti da finanziamento*, which add the anticipazioni di liquidità
+(stato patrimoniale, `make load-bdap-sp` from the BDAP zips), and the
+consolidated Gruppo's *debiti da finanziamento*. Each one contains the previous.
 
 The deployed copy runs on Streamlit Community Cloud, whose free tier hibernates an
 app after a stretch without traffic ("This app has gone to sleep due to

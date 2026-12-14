@@ -262,6 +262,87 @@ CREATE TABLE IF NOT EXISTS contratti_capitoli (
     match_kind          VARCHAR             -- exact | base9-unique | base9-multi
 );
 
+-- SIOPE cash flows (incassi/pagamenti) of the large comuni, for the cross-city
+-- comparison. Source: the SIOPE bulk open data (siope.it, Banca d'Italia / RGS),
+-- one row per (ente, year, kind, codice gestionale of the piano dei conti), the
+-- monthly movements summed. ``mesi`` = number of months present (12 = full year).
+-- Istituzioni of a comune (15-digit ente codes) are excluded, as in the rendiconto.
+CREATE TABLE IF NOT EXISTS siope_enti (
+    ente_code   VARCHAR PRIMARY KEY,   -- 9-digit SIOPE code
+    comune      VARCHAR NOT NULL,      -- short uppercase name, e.g. TORINO
+    denominazione VARCHAR NOT NULL,
+    istat       VARCHAR NOT NULL,      -- 6-digit ISTAT comune code
+    popolazione INTEGER NOT NULL,      -- from ANAG_ENTI_SIOPE (ISTAT)
+    source      VARCHAR NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS siope_comuni (
+    id          INTEGER PRIMARY KEY,
+    ente_code   VARCHAR NOT NULL,
+    comune      VARCHAR NOT NULL,
+    year        INTEGER NOT NULL,
+    kind        VARCHAR NOT NULL,      -- 'entrata' (incassi) | 'uscita' (pagamenti)
+    code        VARCHAR NOT NULL,      -- codice gestionale, e.g. 1.03.02.09.008
+    titolo      VARCHAR NOT NULL,      -- I livello, e.g. '1' ('' if not p.d.c.)
+    macro       VARCHAR NOT NULL,      -- II livello, e.g. '1.03'
+    value       DECIMAL(20, 2) NOT NULL,
+    mesi        INTEGER NOT NULL,
+    source      VARCHAR NOT NULL       -- the SIOPE file the row comes from
+);
+
+CREATE TABLE IF NOT EXISTS siope_codici (
+    kind        VARCHAR NOT NULL,
+    code        VARCHAR NOT NULL,
+    descrizione VARCHAR NOT NULL,
+    PRIMARY KEY (kind, code)
+);
+
+-- OpenCivitas (SOSE/MEF) fabbisogni standard of the large comuni: spesa storica
+-- vs spesa standard and livello dei servizi, per funzione fondamentale. Long
+-- format, one row per (comune, year, funzione, indicatore). Comuni of Sicily,
+-- Sardinia, FVG, VdA and Trentino-AA are not covered by the source.
+CREATE TABLE IF NOT EXISTS opencivitas_comuni (
+    comune      VARCHAR NOT NULL,
+    istat       VARCHAR NOT NULL,
+    year        INTEGER NOT NULL,
+    funzione    VARCHAR NOT NULL,      -- TOT | AMMIN | POLIZIA | ISTRUZ | ...
+    indicatore  VARCHAR NOT NULL,      -- SPESA_STORICA, FST_RIPROPORZIONATO_BI, ...
+    value       DOUBLE NOT NULL,
+    source      VARCHAR NOT NULL,      -- the OpenCivitas file
+    PRIMARY KEY (istat, year, funzione, indicatore)
+);
+
+-- MEF / Dipartimento delle Finanze IRPEF statistics per comune (anno
+-- d'imposta), long format. ``frequenza`` = number of taxpayers, ``ammontare`` =
+-- euro; NULL = suppressed by the source for privacy.
+CREATE TABLE IF NOT EXISTS irpef_comuni (
+    comune      VARCHAR NOT NULL,
+    istat       VARCHAR NOT NULL,
+    year        INTEGER NOT NULL,
+    variabile   VARCHAR NOT NULL,
+    frequenza   BIGINT,
+    ammontare   BIGINT,
+    source      VARCHAR NOT NULL,
+    PRIMARY KEY (istat, year, variabile)
+);
+
+-- The Comune's own stato patrimoniale (accrual balance sheet of the rendiconto),
+-- leaf voci from the BDAP/RGS open data. Used to explain the different "debt"
+-- figures (art. 204 TUEL indebitamento vs debiti da finanziamento vs Gruppo).
+CREATE TABLE IF NOT EXISTS sp_comune (
+    comune      VARCHAR NOT NULL,
+    year        INTEGER NOT NULL,
+    sezione     VARCHAR NOT NULL,      -- 'passivo' | 'attivo'
+    codice      VARCHAR NOT NULL,      -- level codes II.III.IV.V, e.g. 04.01.02.00
+    gruppo      VARCHAR NOT NULL,      -- level II, e.g. 'D) DEBITI'
+    voce        VARCHAR NOT NULL,      -- level III, e.g. 'Debiti da finanziamento'
+    nome        VARCHAR NOT NULL,      -- deepest description of the leaf
+    value       DECIMAL(20, 2) NOT NULL,   -- stock at 31/12 of ``year``
+    value_prev  DECIMAL(20, 2) NOT NULL,   -- stock at 31/12 of ``year``-1, as restated
+    source      VARCHAR NOT NULL,
+    PRIMARY KEY (comune, year, sezione, codice)
+);
+
 -- The entity-name crosswalk: every raw name seen in any source mapped to its
 -- canonical slug/name. This is the "normalization map" as a queryable object.
 CREATE OR REPLACE VIEW entity_crosswalk AS
