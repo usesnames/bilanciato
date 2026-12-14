@@ -18,9 +18,8 @@ import streamlit as st
 
 from src.dashboard import glossary
 from src.dashboard.common import (
-    ACCENT,
-    CONTEXT,
-    PALETTE,
+    accent,
+    context,
     download_csv,
     esc,
     fmt_compact,
@@ -30,10 +29,12 @@ from src.dashboard.common import (
     fmt_pct,
     hbar,
     page_header,
+    palette,
     q,
     show_fig,
     source_note,
     style_fig,
+    surface,
 )
 
 MEASURES = {
@@ -210,7 +211,7 @@ def _tab_trend(kind, rows, years, measure, tech, scale, unit) -> None:
                 series[r["year"]] = series.get(r["year"], 0.0) + float(r["value"] or 0)
         ys = sorted(series)
         fig = go.Figure(go.Bar(
-            x=ys, y=[scale(series[y], y) for y in ys], marker_color=ACCENT,
+            x=ys, y=[scale(series[y], y) for y in ys], marker_color=accent(),
             customdata=[fmt_eur(series[y]) for y in ys],
             hovertemplate="<b>%{x}</b><br>%{customdata}<extra></extra>"))
         style_fig(fig, 340, y_title=unit)
@@ -237,8 +238,8 @@ def _tab_trend(kind, rows, years, measure, tech, scale, unit) -> None:
         name = "Altre voci" if code == "__altre__" else names[code]
         fig.add_trace(go.Bar(
             x=ys, y=[scale(pts[y], y) for y in ys], name=name,
-            marker_color=CONTEXT if code == "__altre__" else PALETTE[i],
-            marker_line=dict(width=1, color="rgba(255,255,255,0.9)"),
+            marker_color=context() if code == "__altre__" else palette()[i],
+            marker_line=dict(width=1, color=surface()),
             customdata=[fmt_eur(pts[y]) for y in ys],
             hovertemplate=f"<b>{esc(name)}</b><br>%{{x}}: %{{customdata}}<extra></extra>"))
     style_fig(fig, 460, legend=True, y_title=unit)
@@ -294,7 +295,7 @@ def _tab_compare(kind, rows, year, measure, tech, per_capita, pop) -> None:
             fmt = "%{x:,.0f} € per abitante"
         fig.add_trace(go.Bar(
             y=[names.get(c, c) for c in order], x=xs, orientation="h", name=cm.title(),
-            marker_color=PALETTE[i],
+            marker_color=palette()[i],
             hovertemplate=f"<b>%{{y}}</b><br>{cm.title()}: {fmt}<extra></extra>"))
     style_fig(fig, max(380, 44 * len(order)), legend=True,
               x_title="% sul totale della città" if basis.startswith("%")
@@ -393,7 +394,7 @@ def _render_capitoli_detail(kind: str, measure: str, measure_label: str) -> None
     fig = px.treemap(
         df, path=[px.Constant(root), lab1, lab2, lab3, "Capitolo", "Contratto"],
         values="val", maxdepth=3, custom_data=["_note_hover", "_contr_hover"],
-        color_discrete_sequence=[ACCENT])
+        color_discrete_sequence=[accent()])
     tr = fig.data[0]
     if tr.customdata is not None:
         cd = [[c if isinstance(c, str) else "" for c in row] for row in tr.customdata]
@@ -405,7 +406,7 @@ def _render_capitoli_detail(kind: str, measure: str, measure_label: str) -> None
         tr.customdata = cd
     fig.update_traces(
         root_color="rgba(128,128,128,0.08)", textfont_size=15,
-        marker=dict(line=dict(width=2, color="white")),
+        marker=dict(line=dict(width=2, color=surface())),
         hovertemplate="<b>%{label}</b><br>%{value:,.1f} mln € · %{percentRoot:.1%} del "
                       "totale%{customdata[0]}%{customdata[1]}<extra></extra>")
     fig.update_layout(height=560, margin=dict(t=24, b=4, l=4, r=4), separators=",.")
@@ -467,7 +468,7 @@ def _render_capitoli_detail(kind: str, measure: str, measure_label: str) -> None
             return
         fig2 = go.Figure(go.Bar(
             x=[t["year"] for t in pts], y=[float(t["value"]) / 1e6 for t in pts],
-            marker_color=ACCENT, customdata=[fmt_eur(t["value"]) for t in pts],
+            marker_color=accent(), customdata=[fmt_eur(t["value"]) for t in pts],
             hovertemplate="<b>%{x}</b><br>%{customdata}<extra></extra>"))
         style_fig(fig2, 300, y_title="milioni di €")
         fig2.update_xaxes(dtick=1)

@@ -12,10 +12,10 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from src.dashboard.common import (
-    ACCENT,
-    CONTEXT,
     GRID,
+    accent,
     city_label,
+    context,
     download_csv,
     fmt_compact,
     fmt_indicator,
@@ -30,6 +30,7 @@ from src.dashboard.common import (
     source_note,
     strip_fig,
     style_fig,
+    surface,
 )
 from src.database.queries import SIOPE_INDICATORS
 from src.normalization.irpef import CLASSI, CONTRIBUENTI
@@ -185,11 +186,11 @@ def page_opencivitas() -> None:
                                  hoverinfo="skip", showlegend=False))
     fig.add_trace(go.Scatter(
         x=f_ab, y=labels, mode="markers", name="Spesa standard",
-        marker=dict(size=13, color="white", line=dict(width=2.5, color=CONTEXT)),
+        marker=dict(size=13, color=surface(), line=dict(width=2.5, color=context())),
         hovertemplate="%{y}<br>Spesa standard: %{x:,.0f} € per abitante<extra></extra>"))
     fig.add_trace(go.Scatter(
         x=s_ab, y=labels, mode="markers", name="Spesa effettiva",
-        marker=dict(size=13, color=ACCENT, line=dict(width=2, color="white")),
+        marker=dict(size=13, color=accent(), line=dict(width=2, color=surface())),
         hovertemplate="%{y}<br>Spesa effettiva: %{x:,.0f} € per abitante<extra></extra>"))
     style_fig(fig, 60 * len(funcs) + 70, legend=True, x_title="€ per abitante")
     fig.update_yaxes(autorange="reversed", showgrid=False)
@@ -228,8 +229,8 @@ def page_opencivitas() -> None:
         fig2.add_trace(go.Scatter(
             x=[p[1] for p in sel], y=[p[2] for p in sel], mode="markers+text",
             text=[city_label(p[0]) for p in sel], textposition="top center",
-            marker=dict(size=15 if focus else 11, color=ACCENT if focus else CONTEXT,
-                        line=dict(width=2, color="white")),
+            marker=dict(size=15 if focus else 11, color=accent() if focus else context(),
+                        line=dict(width=2, color=surface())),
             customdata=[city_label(p[0]) for p in sel],
             hovertemplate="<b>%{customdata}</b><br>Spesa vs standard: %{x:+.1f}%"
                           "<br>Servizi vs media: %{y:+.1f}%<extra></extra>"))
@@ -307,10 +308,10 @@ def page_irpef() -> None:
     labs = [lab for _, lab in CLASSI]
     fig = go.Figure()
     fig.add_trace(go.Bar(x=labs, y=[f / tf * 100 for f in fr], name="Contribuenti",
-                         marker_color=CONTEXT,
+                         marker_color=context(),
                          hovertemplate="%{x}<br>%{y:.1f}% dei contribuenti<extra></extra>"))
     fig.add_trace(go.Bar(x=labs, y=[a / ta * 100 for a in am], name="Reddito dichiarato",
-                         marker_color=ACCENT,
+                         marker_color=accent(),
                          hovertemplate="%{x}<br>%{y:.1f}% del reddito<extra></extra>"))
     style_fig(fig, 360, legend=True, y_title="% del totale")
     fig.update_layout(barmode="group", bargroupgap=0.08)
@@ -333,7 +334,7 @@ def page_irpef() -> None:
         st.markdown("##### Reddito imponibile medio")
         a, f = serie("Reddito imponibile"), serie("Reddito imponibile", "frequenza")
         vals = [x / y if x and y else None for x, y in zip(a, f, strict=False)]
-        fg = go.Figure(go.Bar(x=ys, y=vals, marker_color=ACCENT,
+        fg = go.Figure(go.Bar(x=ys, y=vals, marker_color=accent(),
                               hovertemplate="%{x}: %{y:,.0f} €<extra></extra>"))
         style_fig(fg, 260, y_title="€ per contribuente")
         fg.update_xaxes(dtick=1)
@@ -342,7 +343,7 @@ def page_irpef() -> None:
         st.markdown("##### Addizionale comunale dovuta")
         v = serie("Addizionale comunale dovuta")
         fg = go.Figure(go.Bar(x=ys, y=[x / 1e6 if x else None for x in v],
-                              marker_color=ACCENT,
+                              marker_color=accent(),
                               hovertemplate="%{x}: %{y:,.1f} mln €<extra></extra>"))
         style_fig(fg, 260, y_title="milioni di €")
         fg.update_xaxes(dtick=1)

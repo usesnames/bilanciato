@@ -22,8 +22,9 @@ SOURCES = [
     ("Determinazioni dirigenziali", "Albo pretorio, pubatti.comune.torino.it.",
      "Appalti e contratti"),
     ("BDAP – Banca dati delle amministrazioni pubbliche (RGS/MEF)",
-     "Rendiconti armonizzati delle altre città metropolitane.",
-     "Spese, Entrate (confronto)"),
+     "Rendiconti armonizzati delle altre città metropolitane; stato patrimoniale "
+     "del Comune di Torino.",
+     "Spese, Entrate (confronto), Debito"),
     ("SIOPE (Banca d'Italia / RGS), siope.it",
      "Incassi e pagamenti di cassa di tutti i comuni, per voce del piano dei conti.",
      "Torino e le grandi città, Debito"),

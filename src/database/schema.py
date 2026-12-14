@@ -326,6 +326,23 @@ CREATE TABLE IF NOT EXISTS irpef_comuni (
     PRIMARY KEY (istat, year, variabile)
 );
 
+-- The Comune's own stato patrimoniale (accrual balance sheet of the rendiconto),
+-- leaf voci from the BDAP/RGS open data. Used to explain the different "debt"
+-- figures (art. 204 TUEL indebitamento vs debiti da finanziamento vs Gruppo).
+CREATE TABLE IF NOT EXISTS sp_comune (
+    comune      VARCHAR NOT NULL,
+    year        INTEGER NOT NULL,
+    sezione     VARCHAR NOT NULL,      -- 'passivo' | 'attivo'
+    codice      VARCHAR NOT NULL,      -- level codes II.III.IV.V, e.g. 04.01.02.00
+    gruppo      VARCHAR NOT NULL,      -- level II, e.g. 'D) DEBITI'
+    voce        VARCHAR NOT NULL,      -- level III, e.g. 'Debiti da finanziamento'
+    nome        VARCHAR NOT NULL,      -- deepest description of the leaf
+    value       DECIMAL(20, 2) NOT NULL,   -- stock at 31/12 of ``year``
+    value_prev  DECIMAL(20, 2) NOT NULL,   -- stock at 31/12 of ``year``-1, as restated
+    source      VARCHAR NOT NULL,
+    PRIMARY KEY (comune, year, sezione, codice)
+);
+
 -- The entity-name crosswalk: every raw name seen in any source mapped to its
 -- canonical slug/name. This is the "normalization map" as a queryable object.
 CREATE OR REPLACE VIEW entity_crosswalk AS

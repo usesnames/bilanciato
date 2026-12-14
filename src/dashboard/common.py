@@ -23,10 +23,40 @@ from src.database.queries import Repository
 # -- colours ------------------------------------------------------------------
 # Validated categorical palette (dataviz reference instance, light surface):
 # fixed order, never cycled. Slot 1 is Torino / the single-series colour.
-PALETTE = ["#257de0", "#f47230", "#00b894", "#f2a600",
-           "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
-ACCENT = PALETTE[0]
-CONTEXT = "#a3abb8"  # de-emphasised marks (other cities, "altre voci")
+# The same eight hues, stepped for each surface (light / dark), as selected
+# and validated in the dataviz reference palette.
+PALETTE_LIGHT = ["#257de0", "#f47230", "#00b894", "#f2a600",
+                 "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
+PALETTE_DARK = ["#338ced", "#e76624", "#00a888", "#d28e05",
+                "#e24d8b", "#0aac23", "#9887ef", "#eb6263"]
+SURFACE = {"light": "#ffffff", "dark": "#0f1217"}  # must match .streamlit/config.toml
+CONTEXT_COLOR = {"light": "#a3abb8", "dark": "#5f6876"}  # de-emphasised marks
+
+
+def theme() -> str:
+    """'dark' or 'light': the theme the reader's browser is showing (dark until
+    the browser has reported it, as dark is the default)."""
+    t = getattr(getattr(st.context, "theme", None), "type", None)
+    return t if t in ("light", "dark") else "dark"
+
+
+def palette() -> list[str]:
+    return PALETTE_DARK if theme() == "dark" else PALETTE_LIGHT
+
+
+def accent() -> str:
+    """Slot 1 blue: Torino and every single-series chart."""
+    return palette()[0]
+
+
+def context() -> str:
+    """Grey for de-emphasised marks (other cities, 'altre voci')."""
+    return CONTEXT_COLOR[theme()]
+
+
+def surface() -> str:
+    """Chart surface colour: the 2px ring around overlapping marks."""
+    return SURFACE[theme()]
 GRID = "rgba(128,128,128,0.16)"
 DELTA_UP_BAD = "inverse"  # st.metric delta colour when a rise is bad (debt)
 
@@ -125,7 +155,7 @@ def style_fig(fig: go.Figure, height: int = 360, *, legend: bool = False,
         hoverlabel=dict(align="left"),
         barcornerradius=4,
         bargap=0.28,
-        font=dict(size=13),
+        font=dict(size=14),
     )
     fig.update_xaxes(title_text=x_title, showgrid=False, zeroline=False,
                      linecolor=GRID, ticks="")
@@ -141,7 +171,7 @@ def show_fig(fig: go.Figure, key: str | None = None) -> None:
 
 
 def hbar(labels: list[str], values: list[float], *, text: list[str] | None = None,
-         hover: list[str] | None = None, colors: list[str] | str = ACCENT,
+         hover: list[str] | None = None, colors: list[str] | str | None = None,
          x_title: str = "", height: int | None = None,
          labels_above: bool = False) -> go.Figure:
     """Ranked horizontal bars (largest on top), one colour unless given.
@@ -151,7 +181,7 @@ def hbar(labels: list[str], values: list[float], *, text: list[str] | None = Non
     """
     fig = go.Figure(go.Bar(
         x=values, y=list(range(len(labels))) if labels_above else labels,
-        orientation="h", marker_color=colors, width=0.42 if labels_above else None,
+        orientation="h", marker_color=colors or accent(), width=0.42 if labels_above else None,
         text=text, textposition="outside", cliponaxis=False,
         customdata=hover or labels,
         hovertemplate="%{customdata}<extra></extra>"))
@@ -164,7 +194,7 @@ def hbar(labels: list[str], values: list[float], *, text: list[str] | None = Non
         for i, lab in enumerate(labels):
             fig.add_annotation(x=0, y=i - 0.24, text=esc(lab), showarrow=False,
                                xanchor="left", yanchor="bottom", xref="x", yref="y",
-                               font=dict(size=12.5))
+                               font=dict(size=13.5))
     if text:
         # Leave room past the longest bar for its outside label.
         top = max((v for v in values if v is not None), default=0)
@@ -228,14 +258,14 @@ def ranking_fig(values: dict[str, float], fmt, *, x_title: str = "",
     vals = [v for _, v in items]
     fig = hbar(labels, vals, text=[fmt(v) for v in vals],
                hover=[f"<b>{city_label(c)}</b><br>{fmt(v)}" for c, v in items],
-               colors=[ACCENT if c == focus else CONTEXT for c, _ in items],
+               colors=[accent() if c == focus else context() for c, _ in items],
                x_title=x_title, height=34 * len(items) + 60)
     med = median([v for c, v in values.items() if c != focus])
     if show_median and med is not None:
         fig.add_vline(x=med, line_width=1, line_color="rgba(120,120,120,0.8)")
         fig.add_annotation(x=med, y=1.0, yref="paper", yanchor="bottom",
                            text=f"mediana altre città: {fmt(med)}", showarrow=False,
-                           font=dict(size=11), xanchor="left", xshift=4)
+                           font=dict(size=12), xanchor="left", xshift=4)
         fig.update_layout(margin=dict(t=28))
     return fig
 
@@ -262,7 +292,7 @@ def strip_fig(rows: list[dict[str, Any]], focus: str = "TORINO") -> go.Figure:
         others = [(c, v) for c, v in r["values"].items() if c != focus and v is not None]
         fig.add_trace(go.Scatter(
             x=[v for _, v in others], y=[0] * len(others), mode="markers",
-            marker=dict(size=11, color=CONTEXT, line=dict(width=2, color="white")),
+            marker=dict(size=11, color=context(), line=dict(width=2, color=surface())),
             customdata=[f"{city_label(c)}: {r['fmt'](v)}" for c, v in others],
             hovertemplate="%{customdata}<extra></extra>"), row=i, col=1)
         med = median([v for _, v in others])
@@ -276,15 +306,15 @@ def strip_fig(rows: list[dict[str, Any]], focus: str = "TORINO") -> go.Figure:
         if v is not None:
             fig.add_trace(go.Scatter(
                 x=[v], y=[0], mode="markers+text", text=["Torino"],
-                textposition="top center", textfont=dict(size=11),
-                marker=dict(size=15, color=ACCENT, line=dict(width=2, color="white")),
+                textposition="top center", textfont=dict(size=12),
+                marker=dict(size=15, color=accent(), line=dict(width=2, color=surface())),
                 hovertemplate=f"Torino: {r['fmt'](v)}<extra></extra>"), row=i, col=1)
         fig.update_yaxes(visible=False, range=[-0.8, 1.2], row=i, col=1)
         fig.update_xaxes(showgrid=True, gridcolor=GRID, zeroline=False, ticks="",
                          tickformat=r.get("tickformat", ",.0f"),
                          ticksuffix=r.get("ticksuffix", ""), row=i, col=1)
     for ann in fig.layout.annotations:
-        ann.update(x=0, xanchor="left", font=dict(size=13), yshift=6)
+        ann.update(x=0, xanchor="left", font=dict(size=14), yshift=6)
     style_fig(fig, 118 * len(rows) + 20)
     for i, r in enumerate(rows, start=1):
         fig.update_xaxes(showgrid=True, gridcolor=GRID,

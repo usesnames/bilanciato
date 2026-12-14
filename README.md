@@ -75,6 +75,15 @@ make load-opencivitas    # spesa storica vs standard, livello dei servizi
 make load-irpef          # MEF IRPEF statistics per comune
 ```
 
+### Three ways of counting the debt
+
+The Debito page puts side by side the figures that can all be called "the debt"
+(`Repository.debito_perimetri`, published as `site/data/debito_perimetri.json`):
+mutui + prestiti obbligazionari (art. 204 TUEL, Collegio dei revisori), the
+Comune's *debiti da finanziamento*, which add the anticipazioni di liquidità
+(stato patrimoniale, `make load-bdap-sp` from the BDAP zips), and the
+consolidated Gruppo's *debiti da finanziamento*. Each one contains the previous.
+
 The deployed copy runs on Streamlit Community Cloud, whose free tier hibernates an
 app after a stretch without traffic ("This app has gone to sleep due to
 inactivity"). `.github/workflows/keepalive.yml` visits it with headless Chromium

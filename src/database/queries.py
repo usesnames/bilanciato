@@ -516,6 +516,73 @@ class Repository:
             "ORDER BY year, measure"
         )
 
+    # -- the different "debt" perimeters -------------------------------------
+    def sp_comune(self, year: int | None = None) -> list[dict[str, Any]]:
+        """The Comune's stato patrimoniale passivo, leaf voci (BDAP/RGS)."""
+        if not self._has_table("sp_comune"):
+            return []
+        where, params = "", []
+        if year is not None:
+            where, params = "WHERE year = ?", [year]
+        return self._rows(
+            f"""SELECT year, sezione, codice, gruppo, voce, nome, value, value_prev, source
+                FROM sp_comune {where} ORDER BY year, sezione, codice""", params)
+
+    def debito_perimetri(self) -> list[dict[str, Any]]:
+        """Every figure that can be called "the debt", per year, with its source.
+
+        - ``indebitamento_comune``: mutui + prestiti obbligazionari of the Comune
+          (debt under art. 204 TUEL; Collegio dei revisori);
+        - ``anticipazioni_liquidita``: the Comune's debiti da finanziamento v/ altre
+          amministrazioni pubbliche (stato patrimoniale);
+        - ``debiti_finanziamento_comune``: all the Comune's debiti da finanziamento;
+        - ``debiti_totali_comune``: total D) DEBITI of the Comune (adds suppliers,
+          transfers and other debts);
+        - ``debiti_finanziamento_gruppo`` / ``debiti_totali_gruppo``: the same two
+          lines in the Bilancio Consolidato (Comune + partecipate, net of
+          intra-group balances).
+
+        Stato patrimoniale years carrying BDAP "voci di squadratura" (the first
+        year of the accrual scheme) are skipped: their subtotals are not meaningful.
+        """
+        out: list[dict[str, Any]] = []
+        for r in self.debito("debito_fine_anno"):
+            out.append({"year": int(r["year"]), "misura": "indebitamento_comune",
+                        "value": r["value"], "source": r["source"], "source_page": None})
+        if self._has_table("sp_comune"):
+            sp = self._rows(
+                """SELECT year, any_value(source) AS source,
+                          sum(value) FILTER (codice = '04.01.02.00') AS aal,
+                          sum(value) FILTER (codice LIKE '04.01.%') AS fin,
+                          sum(value) FILTER (codice LIKE '04.%') AS tot
+                   FROM sp_comune WHERE sezione = 'passivo'
+                     AND year NOT IN (SELECT year FROM sp_comune
+                                      WHERE nome ILIKE '%squadratura%')
+                   GROUP BY year ORDER BY year""")
+            for r in sp:
+                for misura, col in (("anticipazioni_liquidita", "aal"),
+                                    ("debiti_finanziamento_comune", "fin"),
+                                    ("debiti_totali_comune", "tot")):
+                    out.append({"year": int(r["year"]), "misura": misura,
+                                "value": r[col] or 0.0, "source": r["source"],
+                                "source_page": None})
+        gruppo = self._rows(
+            """SELECT m.year, m.metric_name, m.value, m.source_page, d.filename
+               FROM metrics m JOIN documents d ON d.id = m.document_id
+               WHERE d.document_type = 'bilancio_consolidato' AND m.year = d.year
+                 AND m.category = 'balance_sheet_liabilities'
+                 AND (m.metric_name = 'Debiti da finanziamento'
+                      OR m.metric_name LIKE 'TOTALE DEBITI%')
+               ORDER BY m.year""")
+        for r in gruppo:
+            misura = ("debiti_finanziamento_gruppo"
+                      if r["metric_name"] == "Debiti da finanziamento"
+                      else "debiti_totali_gruppo")
+            out.append({"year": int(r["year"]), "misura": misura, "value": r["value"],
+                        "source": f"{r['filename']} ({r['metric_name']})",
+                        "source_page": r["source_page"]})
+        return sorted(out, key=lambda d: (d["year"], d["misura"]))
+
     # -- rendiconto per capitoli (analytic detail) --------------------------
     def capitoli_years(self) -> list[int]:
         if not self._has_table("rendiconto_capitoli"):

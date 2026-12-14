@@ -1,4 +1,4 @@
-.PHONY: install ingest load-siope load-opencivitas load-irpef load-bdap-rendiconto load-bdap-comuni load-debito load-popolazione load-entity-statements load-rendiconto-csv dashboard publish serve-site test lint format clean
+.PHONY: install ingest load-siope load-opencivitas load-irpef load-bdap-sp load-bdap-rendiconto load-bdap-comuni load-debito load-popolazione load-entity-statements load-rendiconto-csv dashboard publish serve-site test lint format clean
 
 PY := .venv/bin/python
 PIP := .venv/bin/pip
@@ -23,6 +23,9 @@ load-opencivitas:  ## load OpenCivitas fabbisogni standard (uploads/opencivitas/
 
 load-irpef:  ## load MEF IRPEF statistics per comune (uploads/irpef/; after load-siope)
 	$(PY) -m src.etl.load_irpef
+
+load-bdap-sp:  ## load the Comune's stato patrimoniale passivo (uploads/bdap_rendiconto/)
+	$(PY) -m src.etl.load_bdap_sp
 
 load-debito:  ## load the curated municipal-debt series (Collegio dei revisori) into DuckDB
 	$(PY) -m src.etl.load_debito

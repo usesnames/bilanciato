@@ -164,3 +164,43 @@ def normalize_entrate(
         norm_code=lambda c: str(int(c)) if c.isdigit() else c,
         totale_name="Totale generale delle entrate", names=names, page=page,
     )
+
+
+# -- Stato patrimoniale -------------------------------------------------------------
+# The "Rendiconto SDB Stato Patrimoniale Attivo/Passivo" files: one row per leaf voce
+# of the D.Lgs 118/2011 scheme, with the year-end stock of the current and of the
+# previous year. Levels II-V carry a code and a description; a code of "00" means
+# "no further breakdown" and repeats the parent description.
+_SP_LEVELS = ("II", "III", "IV", "V")
+
+
+def normalize_stato_patrimoniale(
+    header: list[str], rows: list[list[str]]
+) -> list[dict[str, object]]:
+    """Leaf voci of the stato patrimoniale for the already-selected comune rows.
+
+    ``codice`` joins the level codes (e.g. ``04.01.02.00`` = D) Debiti > 1 Debiti
+    da finanziamento > b v/ altre amministrazioni pubbliche); ``gruppo`` is the
+    level-II heading, ``voce`` the level-III one and ``nome`` the deepest real
+    description. Values are copied as published (no rounding, no sign change).
+    """
+    col = {h: i for i, h in enumerate(header)}
+    out: list[dict[str, object]] = []
+    for r in rows:
+        codes = [r[col[f"Codice {lv} Livello"]].strip() for lv in _SP_LEVELS]
+        descr = [r[col[f"Descrizione {lv} Livello"]].strip() for lv in _SP_LEVELS]
+        nome = descr[0]
+        for code, d in zip(codes[1:], descr[1:]):
+            if code != "00" and d:
+                nome = d
+        sezione = r[col["Descrizione I Livello"]].strip().upper()
+        out.append({
+            "sezione": "passivo" if "PASSIVO" in sezione else "attivo",
+            "codice": ".".join(codes),
+            "gruppo": descr[0],
+            "voce": descr[1] if codes[1] != "00" else descr[0],
+            "nome": nome,
+            "value": _dec(r[col["Consistenza Anno Corrente"]]),
+            "value_prev": _dec(r[col["Consistenza Anno Precedente"]]),
+        })
+    return sorted(out, key=lambda d: d["codice"])

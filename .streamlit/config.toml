@@ -1,18 +1,35 @@
-# Visual theme of the dashboard (light by default; users can switch to dark
-# from the app menu). Colours follow the validated chart palette in
-# src/dashboard/common.py: slot 1 blue is the accent and Torino's colour.
+# Visual theme of the dashboard. Dark by default; readers can switch to the
+# light theme from the app menu (⋮ › Settings). Colours follow the validated
+# chart palette in src/dashboard/common.py: blue is the accent and Torino's
+# colour, stepped lighter on the dark surface.
 [theme]
-base = "light"
+base = "dark"
+font = "sans-serif"
+baseFontSize = 17
+baseRadius = "0.6rem"
+headingFontWeights = [650, 600, 600, 600, 600, 600]
+chartCategoricalColors = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"]
+
+[theme.dark]
+primaryColor = "#4d9bf0"
+backgroundColor = "#0f1217"
+secondaryBackgroundColor = "#1a1f27"
+textColor = "#e8ebf0"
+linkColor = "#6aabf1"
+borderColor = "#2b323d"
+
+[theme.light]
 primaryColor = "#1b64be"
 backgroundColor = "#ffffff"
 secondaryBackgroundColor = "#f4f6f9"
 textColor = "#191c22"
 linkColor = "#1b64be"
 borderColor = "#e3e7ee"
-baseRadius = "0.6rem"
-font = "sans-serif"
-headingFontWeights = [650, 600, 600, 600, 600, 600]
-chartCategoricalColors = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 
 [client]
-toolbarMode = "minimal"
+# "viewer" keeps the ⋮ menu with Settings, where the theme is switched.
+toolbarMode = "viewer"
+
+[browser]
+# No usage telemetry from readers' browsers to third parties.
+gatherUsageStats = false

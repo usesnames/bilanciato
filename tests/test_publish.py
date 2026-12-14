@@ -68,3 +68,17 @@ def test_comparison_datasets_published_with_provenance(site):
         assert rows and "source" in rows[0], name
     llms = (site / "llms.txt").read_text()
     assert "siope_indicatori.json" in llms and "opencivitas.json" in llms
+
+
+def test_debt_perimeters_published_with_provenance(site):
+    path = site / "data" / "debito_perimetri.json"
+    rows = json.loads(path.read_text())
+    if not rows:
+        pytest.skip("debt data not loaded")
+    assert all(r["source"] for r in rows)
+    misure = {r["misura"] for r in rows}
+    assert {"indebitamento_comune", "debiti_finanziamento_gruppo"} <= misure
+    # The consolidated figure keeps its PDF page.
+    assert all(r["source_page"] for r in rows if r["misura"].endswith("_gruppo"))
+    llms = (site / "llms.txt").read_text()
+    assert "debito_perimetri.json" in llms and "art. 204 TUEL" in llms

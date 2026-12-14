@@ -74,7 +74,9 @@ def page(links: dict) -> None:
         d_now, d_prev = deb[dy].get("debito_fine_anno"), deb.get(dy - 1, {}).get("debito_fine_anno")
         m3.metric(f"Debito a fine {dy}", fmt_compact(d_now), fmt_delta_pct(d_now, d_prev),
                   delta_color="inverse", border=True,
-                  help="Mutui e prestiti obbligazionari ancora da rimborsare.")
+                  help="Mutui e prestiti obbligazionari ancora da rimborsare. Con le "
+                       "anticipazioni di liquidità o con le partecipate la cifra sale: "
+                       "le tre misure sono spiegate nella pagina Debito.")
         pc = deb[dy].get("debito_pro_capite")
         m4.metric("Debito per abitante", f"{fmt_num(pc)} €" if pc else "–", border=True,
                   help=f"Residenti al 31/12/{dy}: {fmt_num(pop.get(dy))}.")

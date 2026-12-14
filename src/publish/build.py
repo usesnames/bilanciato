@@ -155,7 +155,10 @@ def build_data_files(repo: Repository, data_dir: Path) -> dict[str, int]:
     opencivitas = repo.all_opencivitas()
     irpef = repo.all_irpef()
     extra = {"siope": siope, "siope_indicatori": siope_indicatori,
-             "opencivitas": opencivitas, "irpef": irpef}
+             "opencivitas": opencivitas, "irpef": irpef,
+             # The Comune's stato patrimoniale passivo and the different "debt"
+             # perimeters (art. 204 TUEL vs debiti da finanziamento vs Gruppo).
+             "sp_comune": repo.sp_comune(), "debito_perimetri": repo.debito_perimetri()}
 
     # Multi-year series for the headline totals (one authoritative value per year).
     timeseries = {}
@@ -360,6 +363,19 @@ def build_llms_txt(repo: Repository, out: Path, doc_years: list[tuple[int, str]]
               "e principali variabili IRPEF per comune e anno d'imposta (frequenza = "
               "contribuenti, ammontare = euro), comprese le classi di reddito e "
               "l'addizionale comunale dovuta.",
+              "- [debito_perimetri.json](data/debito_perimetri.json): le diverse cifre "
+              "che si possono chiamare «debito», per anno e con fonte. "
+              "`indebitamento_comune` = mutui e prestiti obbligazionari del Comune "
+              "(debito ai sensi dell'art. 204 TUEL, relazione dei revisori); "
+              "`debiti_finanziamento_comune` = la stessa cifra più le anticipazioni di "
+              "liquidità (`anticipazioni_liquidita`, che per legge non sono "
+              "indebitamento ma vanno restituite), dallo stato patrimoniale del Comune; "
+              "`debiti_finanziamento_gruppo` = debiti da finanziamento del Gruppo "
+              "consolidato (Comune + partecipate, al netto dei rapporti interni). Le "
+              "misure `debiti_totali_*` aggiungono fornitori, trasferimenti e altri "
+              "debiti. Quando si cita «il debito di Torino» indicare quale perimetro.",
+              "- [sp_comune.json](data/sp_comune.json): stato patrimoniale passivo del "
+              "Comune (solo ente, non Gruppo) per voce, dai dati BDAP/RGS del rendiconto.",
               "- versioni CSV degli stessi file in [data/](data/)",
               "",
               "## Note",
